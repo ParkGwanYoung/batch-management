@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDateTime;
 
 public interface BatchExecutionRepository
         extends JpaRepository<BatchExecution, Long> {
@@ -65,6 +66,22 @@ public interface BatchExecutionRepository
     boolean existsByBatchJobIdAndStatus(
             Long batchJobId,
             BatchExecution.ExecutionStatus status
+    );
+
+    List<BatchExecution> findByBatchJobIdInAndStartTimeGreaterThanEqualAndStartTimeLessThan(
+            List<Long> batchJobIds,
+            LocalDateTime from,
+            LocalDateTime to
+    );
+
+    List<BatchExecution> findByBatchJobIdInAndStatus(
+            List<Long> batchJobIds,
+            BatchExecution.ExecutionStatus status
+    );
+
+    List<BatchExecution> findTop20ByBatchJobIdAndStartTimeAfterOrderByStartTimeDesc(
+            Long batchJobId,
+            LocalDateTime after
     );
 
     @Query("""

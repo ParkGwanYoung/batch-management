@@ -107,7 +107,10 @@ public class BatchScheduler {
             );
 
             // DB에서 활성 여부, Cron 변경, 중복 실행을 다시 확인한다.
-            batchExecutionService.executeScheduled(job);
+            batchExecutionService.executeScheduled(
+                    job,
+                    state.nextRun().toLocalDateTime()
+            );
 
             // SUCCESS 여부는 실행 이력에 기록된다.
             log.info("예약 실행 처리 종료. batchJobId={}", job.getId());

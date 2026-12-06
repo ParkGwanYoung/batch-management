@@ -31,6 +31,46 @@ function DashboardPage({
     const [loading, setLoading] = useState(true)
     const [searchLoading, setSearchLoading] = useState(false)
     const [message, setMessage] = useState('')
+    const [auditResult, setAuditResult] = useState(null)
+    const [auditLoading, setAuditLoading] = useState(false)
+    const [auditMessage, setAuditMessage] = useState('')
+
+    const fetchLatestAudit = useCallback(async () => {
+        const response = await fetch('/api/schedule-audits/latest', {
+            headers: { Authorization: `Bearer ${accessToken}` },
+        })
+        if (response.status === 401) {
+            onLogout()
+            return
+        }
+        if (response.status === 204) {
+            setAuditResult(null)
+            return
+        }
+        if (!response.ok) throw new Error('최근 예약 점검 결과를 불러오지 못했습니다.')
+        setAuditResult(await response.json())
+    }, [accessToken, onLogout])
+
+    const runScheduleAudit = async () => {
+        setAuditLoading(true)
+        setAuditMessage('')
+        try {
+            const response = await fetch('/api/schedule-audits', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${accessToken}` },
+            })
+            if (response.status === 401) {
+                onLogout()
+                return
+            }
+            if (!response.ok) throw new Error('예약 점검에 실패했습니다.')
+            setAuditResult(await response.json())
+        } catch (error) {
+            setAuditMessage(error.message)
+        } finally {
+            setAuditLoading(false)
+        }
+    }
 
     const fetchSummary = useCallback(async () => {
         const response = await fetch('/api/dashboard/summary', {
@@ -149,6 +189,7 @@ function DashboardPage({
 
             try {
                 const summaryData = await fetchSummary()
+                await fetchLatestAudit().catch((error) => setAuditMessage(error.message))
 
                 if (!cancelled && summaryData) {
                     setSummary(summaryData)
@@ -169,10 +210,14 @@ function DashboardPage({
         return () => {
             cancelled = true
         }
-    }, [fetchSummary])
+    }, [fetchSummary, fetchLatestAudit])
 
     useEffect(() => {
-        fetchExecutions(INITIAL_SEARCH_CONDITION)
+        const initializeExecutions = async () => {
+            await fetchExecutions(INITIAL_SEARCH_CONDITION)
+        }
+
+        initializeExecutions()
     }, [fetchExecutions])
 
     const handleConditionChange = (event) => {
@@ -330,6 +375,47 @@ function DashboardPage({
                             />
                         </div>
                     )}
+
+                    <section className="bg-white rounded-xl shadow p-6 mb-8">
+                        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+                            <div>
+                                <h3 className="text-xl font-bold">예약 배치 자동 점검</h3>
+                                <p className="text-sm text-gray-500 mt-1">한국 시간 오늘 0시부터 점검 시각까지의 예약 회차를 확인합니다.</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={runScheduleAudit}
+                                disabled={auditLoading}
+                                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-500 disabled:opacity-50"
+                            >
+                                {auditLoading ? '점검 중…' : '지금 점검'}
+                            </button>
+                        </div>
+                        {auditMessage && <p className="text-sm text-red-600 mb-3">{auditMessage}</p>}
+                        {auditResult ? (
+                            <div>
+                                <p className="text-sm text-gray-700">
+                                    최근 점검: {formatDateTime(auditResult.checkedAt)} ({auditResult.triggerSource === 'AUTO' ? '자동' : '수동'}) · 점검 회차 {auditResult.checkedCount} · 정상 {auditResult.normalCount}
+                                </p>
+                                {auditResult.aiStatus === 'NOT_PERFORMED' && (
+                                    <p className="text-sm text-amber-700 mt-2">AI 후속 점검 미수행: {auditResult.aiReason}</p>
+                                )}
+                                {auditResult.findings?.length ? (
+                                    <ul className="mt-4 space-y-3">
+                                        {auditResult.findings.map((finding, index) => (
+                                            <li key={`${finding.batchJobId}-${finding.scheduledTime}-${index}`} className="rounded-lg border border-gray-200 p-4">
+                                                <p className="font-semibold">{finding.batchJobName} · {finding.classification}{finding.scheduledTime ? ` · 예정 ${formatDateTime(finding.scheduledTime)}` : ''}</p>
+                                                <p className="text-sm text-gray-600 mt-1">{finding.reason}</p>
+                                                {finding.evidence?.map((evidence, evidenceIndex) => (
+                                                    <p key={evidenceIndex} className="text-sm text-gray-700 mt-1">근거: {evidence}</p>
+                                                ))}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : <p className="text-sm text-green-700 mt-3">확인이 필요한 예약 회차가 없습니다.</p>}
+                            </div>
+                        ) : <p className="text-sm text-gray-500">저장된 점검 결과가 없습니다.</p>}
+                    </section>
 
                     <section className="bg-white rounded-xl shadow p-6 mb-8">
                         <div className="mb-6">

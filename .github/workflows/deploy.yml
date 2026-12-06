@@ -89,6 +89,24 @@ jobs:
 
           git pull origin main
 
+          docker run --rm --network host \
+            --env-file .env.prod \
+            --volume "$PWD/docker/mysql/migrations/20261206_schedule_audit_result.sql:/migration.sql:ro" \
+            mysql:8.4 sh -ec '
+              url="${SPRING_DATASOURCE_URL#jdbc:mysql://}"
+              authority="${url%%/*}"
+              database_query="${url#*/}"
+              case "$authority" in
+                *:*) db_host="${authority%:*}"; db_port="${authority##*:}" ;;
+                *) db_host="$authority"; db_port=3306 ;;
+              esac
+              database="${database_query%%\?*}"
+              MYSQL_PWD="$SPRING_DATASOURCE_PASSWORD" mysql --protocol=tcp \
+                --host="$db_host" --port="$db_port" \
+                --user="$SPRING_DATASOURCE_USERNAME" "$database" \
+                < /migration.sql
+            '
+
           docker compose \
             --env-file .env.prod \
             -f docker-compose.prod.yml \

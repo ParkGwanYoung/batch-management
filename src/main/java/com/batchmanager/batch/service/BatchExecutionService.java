@@ -208,10 +208,11 @@ public class BatchExecutionService {
                 .toList();
     }
 
-    public void executeScheduled(BatchJob targetJob) {
+    public void executeScheduled(BatchJob targetJob, LocalDateTime scheduledTime) {
         BatchExecution execution = batchExecutionStartService.startScheduled(
                 targetJob.getId(),
-                targetJob.getCronExpression()
+                targetJob.getCronExpression(),
+                scheduledTime
         );
         executeStarted(execution);
     }

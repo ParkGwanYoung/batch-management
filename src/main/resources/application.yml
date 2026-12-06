@@ -33,6 +33,12 @@ slack:
   webhook-url: ${SLACK_WEBHOOK_URL:}
 
 app:
+  ai:
+    provider: ${AI_PROVIDER:openai}
+    ollama-base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
+    ollama-model: ${OLLAMA_MODEL:qwen3:1.7b}
+    ollama-timeout-seconds: ${OLLAMA_TIMEOUT_SECONDS:240}
+
   batch:
     chunk-size: 100
     page-size: 100
@@ -44,4 +50,9 @@ app:
     zone: Asia/Seoul
     poll-delay-ms: 1000
     initial-delay-ms: 10000
+
+  audit:
+    cron: ${APP_AUDIT_CRON:0 10 9 * * *}
+    zone: ${APP_AUDIT_ZONE:Asia/Seoul}
+    grace-period-seconds: ${APP_AUDIT_GRACE_SECONDS:120}
 

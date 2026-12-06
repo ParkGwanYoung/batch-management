@@ -54,6 +54,11 @@ services:
 
       JWT_SECRET: ${JWT_SECRET}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:1.7b}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.2-sol}
 
     ports:
       - "8080:8080"

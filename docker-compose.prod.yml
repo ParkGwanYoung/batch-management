@@ -25,6 +25,9 @@ services:
 
       JWT_SECRET: ${JWT_SECRET}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+      AI_PROVIDER: openai
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.2-sol}
 
     expose:
       - "8080"
