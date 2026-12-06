@@ -58,9 +58,9 @@ class ScheduleAuditServiceTest {
         when(executions.findByBatchJobIdInAndStartTimeGreaterThanEqualAndStartTimeLessThan(
                 any(), any(), any())).thenReturn(List.of(
                 execution(1, "SCHEDULE", BatchExecution.ExecutionStatus.SUCCESS,
-                        at(8, 0), at(8, 0), at(8, 1)),
+                        at(8, 0), at(8, 1)),
                 execution(2, "SCHEDULE", BatchExecution.ExecutionStatus.SUCCESS,
-                        at(9, 0), at(9, 0), at(9, 1))));
+                        at(9, 0), at(9, 1))));
 
         var result = service.runManual();
 
@@ -75,9 +75,9 @@ class ScheduleAuditServiceTest {
         when(executions.findByBatchJobIdInAndStartTimeGreaterThanEqualAndStartTimeLessThan(
                 any(), any(), any())).thenReturn(List.of(
                 execution(2, "SCHEDULE", BatchExecution.ExecutionStatus.SUCCESS,
-                        at(9, 0), at(9, 0), at(9, 1)),
+                        at(9, 0), at(9, 1)),
                 execution(3, "MANUAL", BatchExecution.ExecutionStatus.SUCCESS,
-                        null, at(10, 0), at(10, 1))));
+                        at(10, 0), at(10, 1))));
         when(agent.investigate(any())).thenReturn(new ScheduleAuditAgent.AgentResult(
                 true, "", "후속 실행 조회 완료", List.of(new ScheduleAuditAgent.ToolObservation(
                 7L, "find_runs_after", at(8, 0),
@@ -96,7 +96,7 @@ class ScheduleAuditServiceTest {
     void failedScheduledRunAndUnstartedSlotNeedAttention() {
         when(executions.findByBatchJobIdInAndStartTimeGreaterThanEqualAndStartTimeLessThan(
                 any(), any(), any())).thenReturn(List.of(execution(11, "SCHEDULE",
-                BatchExecution.ExecutionStatus.FAILED, at(8, 0), at(8, 0), at(8, 1))));
+                BatchExecution.ExecutionStatus.FAILED, at(8, 0), at(8, 1))));
 
         var result = service.runManual();
 
@@ -107,17 +107,17 @@ class ScheduleAuditServiceTest {
     }
 
     @Test
-    void legacyOccurrenceIsIndeterminateAndRunningOccurrenceIsNotMissing() {
+    void scheduledAndRunningOccurrencesUseExistingExecutionFields() {
         when(executions.findByBatchJobIdInAndStartTimeGreaterThanEqualAndStartTimeLessThan(
                 any(), any(), any())).thenReturn(List.of(
                 execution(20, "SCHEDULE", BatchExecution.ExecutionStatus.SUCCESS,
-                        null, at(8, 0), at(8, 1)),
+                        at(8, 0), at(8, 1)),
                 execution(21, "SCHEDULE", BatchExecution.ExecutionStatus.RUNNING,
-                        at(9, 0), at(9, 0), null)));
+                        at(9, 0), null)));
 
         var result = service.runManual();
 
-        assertTrue(result.findings().stream().anyMatch(f -> f.classification().equals("INDETERMINATE")));
+        assertEquals(1, result.normalCount());
         assertTrue(result.findings().stream().anyMatch(f -> f.classification().equals("IN_PROGRESS")));
         assertFalse(result.findings().stream().anyMatch(f -> f.classification().equals("MISSING")));
     }
@@ -170,13 +170,12 @@ class ScheduleAuditServiceTest {
     }
 
     private BatchExecution execution(long id, String trigger, BatchExecution.ExecutionStatus status,
-                                     LocalDateTime scheduled, LocalDateTime start, LocalDateTime end) {
+                                     LocalDateTime start, LocalDateTime end) {
         BatchExecution execution = new BatchExecution();
         execution.setId(id);
         execution.setBatchJob(job);
         execution.setTriggerType(trigger);
         execution.setStatus(status);
-        execution.setScheduledTime(scheduled);
         execution.setStartTime(start);
         execution.setEndTime(end);
         return execution;

@@ -49,7 +49,7 @@ class BatchSchedulerTest {
         scheduler.schedule();
         scheduler.schedule();
 
-        verify(service, times(1)).executeScheduled(eq(job), any());
+        verify(service, times(1)).executeScheduled(job);
     }
 
     @Test
@@ -67,7 +67,7 @@ class BatchSchedulerTest {
 
         at("2026-09-28T12:00:01");
         scheduler.schedule();
-        verify(service).executeScheduled(eq(job), any());
+        verify(service).executeScheduled(job);
     }
 
     @Test
@@ -86,7 +86,7 @@ class BatchSchedulerTest {
 
         at("2026-09-28T10:02:01");
         scheduler.schedule();
-        verify(service).executeScheduled(eq(job), any());
+        verify(service).executeScheduled(job);
     }
 
     @Test
@@ -97,7 +97,7 @@ class BatchSchedulerTest {
         doAnswer(invocation -> {
             at("2026-09-28T10:02:33");
             return null;
-        }).when(service).executeScheduled(eq(job), any());
+        }).when(service).executeScheduled(job);
 
         at("2026-09-28T10:01:03");
         scheduler.schedule();
@@ -105,7 +105,7 @@ class BatchSchedulerTest {
         at("2026-09-28T10:02:34");
         scheduler.schedule();
 
-        verify(service, times(1)).executeScheduled(eq(job), any());
+        verify(service, times(1)).executeScheduled(job);
     }
 }
 

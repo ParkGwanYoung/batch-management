@@ -23,7 +23,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -232,20 +231,22 @@ public class ScheduleAuditService {
                 if (job.getCreateDt() != null && slot.isBefore(job.getCreateDt())) {
                     continue;
                 }
-                List<BatchExecution> exact = jobExecutions.stream()
-                        .filter(e -> slot.equals(e.getScheduledTime())).toList();
-                if (!exact.isEmpty()) {
-                    BatchExecution execution = exact.stream()
-                            .max(Comparator.comparing(BatchExecution::getStartTime,
-                                    Comparator.nullsFirst(Comparator.naturalOrder()))).orElseThrow();
-                    String state = execution.getStatus().name();
-                    String classification = switch (state) {
-                        case "SUCCESS" -> NORMAL;
-                        case "RUNNING", "WAITING" -> "IN_PROGRESS";
-                        default -> "NEEDS_ATTENTION";
+                List<BatchExecution> nearbySchedules = jobExecutions.stream()
+                        .filter(e -> e.getStartTime() != null
+                                && Math.abs(Duration.between(e.getStartTime(), slot).getSeconds()) <= graceSeconds)
+                        .filter(e -> !usedLegacyExecutionIds.contains(e.getId()))
+                        .toList();
+                if (nearbySchedules.size() == 1) {
+                    BatchExecution execution = nearbySchedules.get(0);
+                    usedLegacyExecutionIds.add(execution.getId());
+                    String classification = switch (execution.getStatus()) {
+                        case SUCCESS -> NORMAL;
+                        case RUNNING, WAITING -> "IN_PROGRESS";
+                        case FAILED -> "NEEDS_ATTENTION";
                     };
                     findings.add(finding(job, slot, classification,
-                            "예약 회차와 연결된 실행 이력입니다.", List.of(executionEvidence(execution))));
+                            "예약 실행 유형과 시작 시각이 일치하는 이력입니다.",
+                            List.of(executionEvidence(execution))));
                     continue;
                 }
                 if (scheduleChangedAt != null && slot.isBefore(scheduleChangedAt)) {
@@ -253,28 +254,16 @@ public class ScheduleAuditService {
                             "오늘 중 예약 설정 변경 전 회차라 현재 Cron으로 과거 설정을 확정할 수 없습니다.", List.of()));
                     continue;
                 }
-                List<BatchExecution> legacy = jobExecutions.stream()
-                        .filter(e -> e.getScheduledTime() == null)
-                        .filter(e -> e.getStartTime() != null
-                                && Math.abs(Duration.between(e.getStartTime(), slot).getSeconds()) <= graceSeconds)
-                        .filter(e -> !usedLegacyExecutionIds.contains(e.getId())).toList();
-                if (legacy.size() == 1) {
-                    BatchExecution execution = legacy.get(0);
-                    usedLegacyExecutionIds.add(execution.getId());
-                    String classification = "SUCCESS".equals(execution.getStatus().name())
-                            ? "INDETERMINATE" : "NEEDS_ATTENTION";
-                    findings.add(finding(job, slot, classification,
-                            "과거 이력에 예약 회차 필드가 없어 실제 시작 시각만으로 연결했습니다.",
-                            List.of(executionEvidence(execution))));
-                } else if (executions.stream().anyMatch(e -> e.getBatchJob().getId().equals(job.getId())
+                if (executions.stream().anyMatch(e -> e.getBatchJob().getId().equals(job.getId())
                         && e.getStatus() == BatchExecution.ExecutionStatus.RUNNING)) {
                     findings.add(finding(job, slot, "INDETERMINATE",
                             "현재 진행 중인 실행이 있으나 이 예약 회차와 연결할 수 없어 누락 여부를 확정하지 않습니다.",
                             jobExecutions.stream().filter(e -> e.getStatus() == BatchExecution.ExecutionStatus.RUNNING)
                                     .map(this::executionEvidence).toList()));
-                } else if (legacy.size() > 1) {
+                } else if (nearbySchedules.size() > 1) {
                     findings.add(finding(job, slot, "INDETERMINATE",
-                            "기존 실행 이력이 여러 회차와 대응될 수 있어 판별할 수 없습니다.", List.of()));
+                            "이 예약 시각에 대응되는 예약 실행 이력이 여러 건이라 판별할 수 없습니다.",
+                            nearbySchedules.stream().map(this::executionEvidence).toList()));
                 } else {
                     findings.add(finding(job, slot, "MISSING",
                             "예정 회차에 연결된 예약 실행 이력이 없습니다. 이후 실행 여부는 후속 조회가 필요합니다.", List.of()));
@@ -290,17 +279,17 @@ public class ScheduleAuditService {
                                              LocalDateTime from, LocalDateTime until,
                                              List<ScheduleAuditFinding> findings) {
         executions.stream()
-                .filter(execution -> execution.getScheduledTime() != null
-                        && !execution.getScheduledTime().isBefore(from)
-                        && execution.getScheduledTime().isBefore(until))
+                .filter(execution -> execution.getStartTime() != null
+                        && !execution.getStartTime().isBefore(from)
+                        && execution.getStartTime().isBefore(until))
                 .forEach(execution -> {
                     String classification = switch (execution.getStatus()) {
                         case SUCCESS -> NORMAL;
                         case RUNNING, WAITING -> "IN_PROGRESS";
                         case FAILED -> "NEEDS_ATTENTION";
                     };
-                    findings.add(finding(job, execution.getScheduledTime(), classification,
-                            "이전 예약 회차 값이 저장된 이력의 실행 상태입니다.",
+                    findings.add(finding(job, execution.getStartTime(), classification,
+                            "예약 실행 이력의 시작 시각과 상태입니다.",
                             List.of(executionEvidence(execution))));
                 });
     }

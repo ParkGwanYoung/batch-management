@@ -29,9 +29,6 @@ public class BatchExecution {
     @Column(name = "start_time")
     private LocalDateTime startTime;
 
-    @Column(name = "scheduled_time")
-    private LocalDateTime scheduledTime;
-
     @Column(name = "end_time")
     private LocalDateTime endTime;
 
@@ -41,7 +38,8 @@ public class BatchExecution {
     @Column(name = "fail_count")
     private Long failCount;
 
-    @Column(name = "log_message", columnDefinition = "TEXT")
+    @Lob
+    @Column(name = "log_message")
     private String logMessage;
 
     @Column(name = "trigger_type", length = 10)

@@ -58,8 +58,7 @@ public class BatchExecutionStartService {
     )
     public BatchExecution startScheduled(
             Long batchJobId,
-            String expectedCronExpression,
-            LocalDateTime scheduledTime
+            String expectedCronExpression
     ) {
         BatchJob job = lockActiveJob(batchJobId);
 
@@ -75,7 +74,6 @@ public class BatchExecutionStartService {
         BatchExecution execution = new BatchExecution();
         execution.setBatchJob(job);
         execution.setTriggerType("SCHEDULE");
-        execution.setScheduledTime(scheduledTime);
         markRunning(execution);
 
         return batchExecutionRepository.save(execution);
