@@ -107,10 +107,21 @@ jobs:
                 < /migration.sql
             '
 
-          docker compose \
+          APP_SCHEDULER_ENABLED=true docker compose \
             --env-file .env.prod \
             -f docker-compose.prod.yml \
             up -d --build
+
+          scheduler_enabled="$(docker exec batch-backend printenv APP_SCHEDULER_ENABLED)"
+          if [ "$scheduler_enabled" != "true" ]; then
+            echo "Production scheduler did not start enabled" >&2
+            exit 1
+          fi
+          echo "Production scheduler enabled."
+
+          sleep 12
+          active_schedule_count="$(docker logs --since 1m batch-backend 2>&1 | grep -c 'batchJobId=.*cron=' || true)"
+          echo "Loaded active schedules: $active_schedule_count"
 
           docker image prune -f
 
